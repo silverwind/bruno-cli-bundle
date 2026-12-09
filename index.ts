@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Replicates @usebruno/cli/src/index.js whose runtime yargs.commandDir() scan breaks bundling
+// Replicates @usebruno/cli/bin/bru.js and src/index.js, whose runtime yargs.commandDir() scan breaks bundling
 
 import {styleText} from "node:util";
 import yargs from "yargs";
@@ -12,8 +12,9 @@ import importCommand from "@usebruno/cli/src/commands/import";
 // @ts-expect-error untyped module
 import runCommand from "@usebruno/cli/src/commands/run";
 // @ts-expect-error untyped module
-import {initializeShellEnv} from "@usebruno/requests";
+import {configureHybridTlsDefaults, initializeShellEnv} from "@usebruno/requests";
 
+configureHybridTlsDefaults();
 await initializeShellEnv(); // for when the CLI runs as subprocess of a GUI app or cron
 
 if (process.argv.length <= 2 || process.argv.some((arg) => arg === "--help" || arg === "-h")) {

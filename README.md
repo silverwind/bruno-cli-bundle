@@ -9,4 +9,10 @@
 pnpm dlx bruno-cli-bundle run
 ```
 
+For 1Password secrets, install `@1password/sdk` alongside:
+
+```sh
+pnpm dlx --package bruno-cli-bundle --package @1password/sdk bru run
+```
+
 © [silverwind](https://github.com/silverwind), distributed under BSD licence

@@ -10,6 +10,7 @@ import {test, expect} from "vitest";
 const root = resolve(import.meta.dirname, "..");
 const run = (args: string[]) => promisify(execFile)("node", [resolve(root, "dist/index.js"), ...args], {
   cwd: resolve(root, "test/fixtures/collection"),
+  env: {...process.env, NODE_PATH: ""},
 });
 
 test.for(["safe", "developer"])("run ping.yml with %s sandbox against mock server", async (sandbox) => {
@@ -21,6 +22,11 @@ test.for(["safe", "developer"])("run ping.yml with %s sandbox against mock serve
     "--sandbox", sandbox,
   ]);
   expect(stdout).toContain("✓ require");
+});
+
+test("1password sdk loads", async () => {
+  await expect(run(["run", "ping.yml", "--env", "op", "--secrets-env-file", "secrets.env", "--verbose"]))
+    .rejects.toHaveProperty("stderr", expect.stringContaining("service account token had invalid format"));
 });
 
 test("docs generate writes collection docs", async () => {

@@ -1,0 +1,6 @@
+name: op
+externalSecrets:
+  type: one-password
+  variables:
+    - name: secret
+      secretReference: op://vault/item/field
