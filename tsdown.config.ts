@@ -31,6 +31,14 @@ export default defineConfig(nodeCli({
       if (Object.hasOwn(safeModeLibs, moduleName)) return safeModeLibs[moduleName];`)}
 let safeModeLibs;`;
     },
+  }, {
+    name: "safe-sandbox-crypto", // minify drops the function name that the sandboxed code calls
+    transform(code: string, id: string) {
+      if (!id.endsWith("/shims/lib/crypto-utils.js")) return;
+      const search = `\${serializeTypedArray.toString()}`;
+      if (!code.includes(search)) throw new Error(`crypto-utils.js no longer contains "${search}"`);
+      return code.replace(search, () => `const serializeTypedArray = ${search};`);
+    },
   }],
   inputOptions: {
     // suppress warnings about eval() in @usebruno/requests
