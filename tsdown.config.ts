@@ -1,17 +1,16 @@
 import {createRequire} from "node:module";
 import {dirname} from "node:path";
 import {nodeCli} from "tsdown-config-silverwind";
-import {defineConfig} from "tsdown";
 
-const require = createRequire(import.meta.url);
-
-const requestsPath = require.resolve("@usebruno/requests/package.json", {
-  paths: [dirname(require.resolve("@usebruno/cli/package.json"))],
-});
+const cliRequire = createRequire(import.meta.resolve("@usebruno/cli/package.json"));
+const requestsPath = cliRequire.resolve("@usebruno/requests/package.json");
+const jsRequire = createRequire(cliRequire.resolve("@usebruno/js/package.json"));
+const sandboxLibs = Object.keys(jsRequire("./package.json").dependencies).filter((name) => !/^(@|path$|quickjs-)/.test(name));
 const quickjsPkg = createRequire(requestsPath).resolve("quickjs-emscripten/package.json");
 const wasmPath = createRequire(quickjsPkg).resolve("@jitl/quickjs-wasmfile-release-sync/wasm");
+const outputOptions = {keepNames: true}; // bruno looks up functions and classes by name
 
-export default defineConfig(nodeCli({
+export default [nodeCli({
   url: import.meta.url,
   shims: true,
   alias: {
@@ -19,27 +18,7 @@ export default defineConfig(nodeCli({
     "@usebruno/requests": dirname(requestsPath),
   },
   copy: [wasmPath],
-  plugins: [{
-    // developer sandbox loads npm modules from disk, serve the safe sandbox's bundled libraries instead
-    name: "developer-sandbox-libs",
-    transform(code: string, id: string) {
-      if (!id.endsWith("/sandbox/node-vm/cjs-loader.js")) return;
-      const search = "} catch (mainError) {";
-      if (!code.includes(search)) throw new Error(`cjs-loader.js no longer contains "${search}"`);
-      return `${code.replace(search, () => `${search}
-      safeModeLibs ??= vm.runInContext(\`(\${require("../bundle-browser-rollup")})(); requireObject\`, vm.createContext({crypto}));
-      if (Object.hasOwn(safeModeLibs, moduleName)) return safeModeLibs[moduleName];`)}
-let safeModeLibs;`;
-    },
-  }, {
-    name: "safe-sandbox-crypto", // minify drops the function name that the sandboxed code calls
-    transform(code: string, id: string) {
-      if (!id.endsWith("/shims/lib/crypto-utils.js")) return;
-      const search = `\${serializeTypedArray.toString()}`;
-      if (!code.includes(search)) throw new Error(`crypto-utils.js no longer contains "${search}"`);
-      return code.replace(search, () => `const serializeTypedArray = ${search};`);
-    },
-  }],
+  outputOptions,
   inputOptions: {
     // suppress warnings about eval() in @usebruno/requests
     onLog(level, log, defaultHandler) {
@@ -47,4 +26,13 @@ let safeModeLibs;`;
       defaultHandler(level, log);
     },
   },
-}));
+}), nodeCli({
+  // developer sandbox resolves these from disk at runtime
+  url: import.meta.url,
+  entry: Object.fromEntries(sandboxLibs.map((name) => [`${name}/index`, jsRequire.resolve(name)])),
+  outDir: "dist/node_modules",
+  format: "cjs",
+  outExtensions: () => ({js: ".js"}),
+  checks: {legacyCjs: false},
+  outputOptions,
+})];
